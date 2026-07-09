@@ -3,8 +3,8 @@
 The milestone checklist.
 
 **Rules of the road:**
-- Each milestone is an **independently runnable** slice — something actually testable
-  end-to-end, not an internal-only refactor.
+- Each milestone is an **independently runnable** slice — something actually
+  testable end-to-end, not an internal-only refactor.
 - Every milestone ends with explicit **Test** steps: what to do and what should
   happen. These are the acceptance criteria.
 - Build **top-down**: a thin end-to-end slice first, then deepen each rung of the
