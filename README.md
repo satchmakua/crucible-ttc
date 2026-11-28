@@ -1,38 +1,36 @@
 # Crucible
 
-> A verifier-guided reasoning engine: generate many reasoning traces from a small
-> open model, score them with a verifier (programmatic checker or a process-reward
-> model), and **search** — best-of-N → beam → MCTS over reasoning steps — to turn
-> test-time compute into measurable accuracy on math and code.
+> A verifier-guided reasoning engine. Generate many reasoning traces from a small open
+> model, score them with a verifier (a programmatic checker or a process-reward model),
+> and **search** over them (best-of-N, beam, MCTS over reasoning steps) to turn test-time
+> compute into measurable accuracy on math and code.
 
-**Who it's for, and why this and not the obvious thing.** Crucible is for engineers and
-researchers who need to *know* — not assume — what test-time search actually buys on a model
-they control. The obvious alternative is to call a reasoning model and trust its benchmark
-table, or to hand-roll a best-of-N script; the first tells you nothing about *your* policy,
-and the second almost always reports a lift it didn't pay for. Crucible is the instrument
-instead of the anecdote: it plots accuracy against **total tokens with the verifier's own
-compute counted**, reports the **outcome** verifier on the chosen trace (never a PRM score),
-puts Wilson CIs and a **named bigger-model baseline** next to every claim — and publishes the
-results when search *loses*. It does lose here, twice; that's the point. Design rationale:
-[DESIGN.md](DESIGN.md).
+**Who it's for.** Engineers and researchers who want to *know*, and not just assume, what
+test-time search actually buys on a model they control. The obvious alternatives are to
+call a reasoning model and trust its benchmark table, or to hand-roll a best-of-N script.
+The first tells you nothing about *your* policy, and the second almost always reports a
+lift it didn't pay for. Crucible plots accuracy against **total tokens with the verifier's
+own compute counted**, reports the **outcome** verifier on the chosen trace (never a PRM
+score), and puts Wilson CIs and a **named bigger-model baseline** next to every claim. It
+also publishes the results when search *loses*. It does lose here, twice, and I left that
+in on purpose. Design rationale: [DESIGN.md](DESIGN.md).
 
 ![Real MATH-500 accuracy-vs-compute curve](docs/math500-lift-curve.png)
 
-**The headline — real model, real PRM, real data.** 3-seed MATH-500, frozen
+**The headline: real model, real PRM, real data.** 3-seed MATH-500, frozen
 `qwen2.5:1.5b-instruct` (Ollama) + a real **Skywork 1.5B PRM** (GPU): search lifts **pass@1
-38.3% → 70% (oracle) at N=8**, and on *identical samples* the learned PRM beats
-self-consistency majority at every N (N=4: **53.3% vs 45.0%**). The caveats, all measured, none
-buried:
+from 38.3% to 70% (oracle) at N=8**, and on *identical samples* the learned PRM beats
+self-consistency majority at every N (N=4: **53.3% vs 45.0%**). The caveats, all measured:
 
 - the PRM's ~2× compute makes it **≈ a wash with majority at matched tokens**;
-- a **7B baseline (67.5% pass@1 @ 524 tok) is more compute-efficient than 1.5B + search** —
+- a **7B baseline (67.5% pass@1 @ 524 tok) is more compute-efficient than 1.5B + search**, so
   **small-beats-big fails** on this stack;
 - real **beam (0/8)** and **MCTS (1/8)** on the hardest problems are the *most expensive*
   methods and **don't win**.
 
 Full write-up, every number and caveat: **[docs/RESULTS.md §0](docs/RESULTS.md)**.
 
-**Reproduce the headline in one command — no GPU, no network, no model.** It replays the
+**Reproduce the headline in one command, with no GPU, no network and no model.** It replays the
 recorded real runs from committed cassettes:
 
 ```powershell
@@ -40,13 +38,12 @@ make demo   # no make on Windows? use the line below:
 python -m crucible bench curve tests/fixtures/math500-bestofn-seed*.json
 ```
 
-**Status:** M0–M7 built; the real curves are captured and replay in CI. Behind one
+**Status:** M0-M7 built. The real curves are captured and replay in CI. Behind one
 policy/verifier/search interface: **best-of-N** (M2), **PRM selection + the selection gap**
-(M3), **PRM-guided beam/DVTS** (M4), a sandboxed **code track** (M5), **MCTS** (M6), the
-**compute-optimal report** (M7), plus hardening (H1 ✓, H3 ✓, H4 ✓; **H2 measured — an honest
-negative**). Open: a favorable real result for beam/MCTS (M4/M6) and small-beats-big (H2) both
-need a stronger PRM / a reasoning policy; M5's real HumanEval run is still unrun. See
-[ROADMAP.md](ROADMAP.md).
+(M3), **PRM-guided beam/DVTS** (M4), a sandboxed **code track** (M5), **MCTS** (M6) and the
+**compute-optimal report** (M7), plus a hardening pass. Still open: a favorable real result
+for beam/MCTS and for small-beats-big, which both need a stronger PRM or a reasoning policy.
+M5's real HumanEval run hasn't been done yet. See [ROADMAP.md](ROADMAP.md).
 
 ---
 
@@ -65,7 +62,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 
-# Offline demo — generate, verify, and report pass@1 on the bundled sample set:
+# Offline demo: generate, verify, and report pass@1 on the bundled sample set:
 python -m crucible run --method pass1 --dataset sample --policy mock
 ```
 
@@ -126,7 +123,7 @@ python -m crucible sweep configs/results.yaml   # 3 seeds; curve.png has the das
 ```
 
 **The code track (M5):** execute model-generated code against unit tests in a
-locked-down sandbox. Execution is **off by default** — pass `--allow-code-exec`:
+locked-down sandbox. Execution is **off by default**, so pass `--allow-code-exec`:
 
 ```powershell
 python -m crucible run --dataset code-sample --policy mock --allow-code-exec   # 2/3
@@ -138,9 +135,9 @@ python -m crucible run --dataset code-sample --policy mock --allow-code-exec   #
 |---|---|
 | `crucible run [...]` | Run one experiment (method × dataset × backend) and report it |
 | `crucible report <run_dir>` | Print the metrics from a past run |
-| `crucible sweep <config.yaml>` | Grid → the accuracy-vs-compute curve (M2) |
-| `crucible bench record/merge/curve` | Capture a real lift curve once (sample N×/problem, score offline), pool seeds, overlay beam/MCTS runs — the headline artifact (H1/H3) |
-| `crucible compare` | Majority/PRM/oracle on the same samples → the selection gap (M3) |
+| `crucible sweep <config.yaml>` | Run a grid and get the accuracy-vs-compute curve (M2) |
+| `crucible bench record/merge/curve` | Capture a real lift curve once (sample N×/problem, score offline), pool seeds, overlay beam/MCTS runs. This makes the headline chart. |
+| `crucible compare` | Majority/PRM/oracle on the same samples, which gives the selection gap (M3) |
 | `crucible run --dataset code-sample --allow-code-exec` | Code track: sandboxed execution (M5) |
 | `crucible run … --record <path>` | Record a live run to a cassette that replays offline in CI (H3) |
 | `crucible version` | Print the version |
@@ -154,14 +151,14 @@ python -m crucible run --dataset code-sample --policy mock --allow-code-exec   #
 An honest instrument publishes its limits, not just its wins:
 
 - **It won't make a weak policy strong.** On MATH-500's hardest problems the 1.5B policy's
-  pass@1 is **0%**; search lifts that to 12–17%, not to competence. A bigger model
-  (7B pass@1 **67.5%**) beats 1.5B + search at a fraction of the compute — **small-beats-big
+  pass@1 is **0%**; search lifts that to 12-17%, not to competence. A bigger model
+  (7B pass@1 **67.5%**) beats 1.5B + search at a fraction of the compute, so **small-beats-big
   does not hold here** (it needs a stronger PRM than the 1.5B Skywork).
 - **Stepwise search (beam/MCTS) doesn't help a non-reasoning instruct policy.** Asked to
-  *continue* a partial trace, `qwen2.5:1.5b-instruct` **restarts** instead — so beam scores
+  *continue* a partial trace, `qwen2.5:1.5b-instruct` **restarts** instead, so beam scores
   0/8 at ~37k tokens/problem. Beam/DVTS is a reasoning-policy phenomenon; this stack can't
   show its win.
-- **No training.** Policies and PRMs are frozen — no fine-tuning, RL, or self-improvement
+- **No training.** Policies and PRMs are frozen. No fine-tuning, RL, or self-improvement
   (an explicit v1 non-goal).
 - **The code sandbox is a guardrail, not a jail** (subprocess + timeout + no network + scratch
   dir; opt-in). Use Docker/WSL2 for genuinely untrusted code. See
@@ -181,8 +178,8 @@ milestone: `".[datasets]"` (M1), `".[prm]"` (M3), `".[vllm]"`.
 
 | Doc | What's in it |
 |---|---|
-| [DESIGN.md](DESIGN.md) | The full design and rationale — the single source of truth. |
-| [docs/RESULTS.md](docs/RESULTS.md) | The results report — the lift curve, interpreted honestly. |
+| [DESIGN.md](DESIGN.md) | The full design and the reasons behind it. |
+| [docs/RESULTS.md](docs/RESULTS.md) | The results report: the lift curve and what it does and doesn't show. |
 | [ROADMAP.md](ROADMAP.md) | The milestone checklist (the plan + what's done). |
 | [`docs/`](docs/) | Long-form docs and architecture decisions (ADRs). |
 
@@ -191,7 +188,7 @@ milestone: `".[datasets]"` (M1), `".[prm]"` (M3), `".[vllm]"`.
 Python 3.11+ · **Typer** CLI over **YAML** config · ports-and-adapters core ·
 **math-verify** + SymPy (math equivalence) · **httpx** (Ollama backend) ·
 pandas + matplotlib (reporting) · pytest · ruff · mypy(strict). Inference backends are
-swappable adapters behind one port — `mock`/`synthetic`/`stepwise` (offline, drive the
+swappable adapters behind one port: `mock`/`synthetic`/`stepwise` (offline, drive the
 tests) and **`ollama`** (the real backend used for every captured result); a vLLM/hosted
 adapter slots in the same way. PRM scoring (**transformers** + torch) and the HuggingFace
 dataset loaders live behind the `prm` and `datasets` extras, so the base install stays
@@ -199,4 +196,4 @@ light and the whole test suite runs with no GPU.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
