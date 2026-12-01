@@ -27,7 +27,17 @@ from crucible.stats import wilson_interval
 
 
 def expand_grid(base: dict[str, Any], grid: list[dict[str, Any]]) -> list[RunConfig]:
-    """Expand a base config + grid cells into concrete `RunConfig`s."""
+    """Expand a base config + grid cells into concrete `RunConfig`s.
+
+    A cell's list values multiply out: every combination becomes its own config.
+
+    Args:
+        base: The settings every cell shares.
+        grid: The cells, each overriding some of the base's settings.
+
+    Returns:
+        One config per cell and combination, in grid order.
+    """
     configs: list[RunConfig] = []
     for cell in grid:
         merged: dict[str, Any] = {**base, **cell}
@@ -44,7 +54,14 @@ def expand_grid(base: dict[str, Any], grid: list[dict[str, Any]]) -> list[RunCon
 
 
 def _knob(cfg: RunConfig) -> int:
-    """The value that varies along a method's line (for the table + grouping)."""
+    """The value that varies along a method's line (for the table + grouping).
+
+    Args:
+        cfg: A run's config.
+
+    Returns:
+        The beam width for beam, the token budget for MCTS (0 if unset), else N.
+    """
     if cfg.method == "beam":
         return cfg.beam_width
     if cfg.method == "mcts":
@@ -65,7 +82,14 @@ def _cell_key(cfg: RunConfig) -> str:
 
 
 def aggregate_cell(summaries: list[RunSummary]) -> dict[str, Any]:
-    """Pool a cell's runs (across seeds) into one row with a Wilson CI."""
+    """Pool a cell's runs (across seeds) into one row with a Wilson CI.
+
+    Args:
+        summaries: The cell's runs, one per seed.
+
+    Returns:
+        The cell: its settings, pooled counts, accuracy, Wilson CI and mean tokens.
+    """
     cfg = summaries[0].config
     results = [r for s in summaries for r in s.results]
     total = len(results)
@@ -88,13 +112,31 @@ def aggregate_cell(summaries: list[RunSummary]) -> dict[str, Any]:
 
 @dataclass
 class SweepResult:
+    """What a sweep wrote.
+
+    Attributes:
+        sweep_dir: The sweep's directory.
+        cells: One pooled row per cell.
+        curve_path: The accuracy-vs-compute curve's PNG.
+    """
     sweep_dir: Path
     cells: list[dict[str, Any]]
     curve_path: Path
 
 
 def run_sweep(config_path: str | Path) -> SweepResult:
-    """Run every cell (× every seed) and write records + sweep.json + curve.png."""
+    """Run every cell (× every seed) and write records + sweep.json + curve.png.
+
+    Args:
+        config_path: The sweep's YAML file.
+
+    Returns:
+        Where the sweep was written, and its cells.
+
+    Raises:
+        ValueError: If the file is not a YAML mapping, has no grid, or asks to record a
+            cassette (every run would overwrite it).
+    """
     with open(config_path, encoding="utf-8") as fh:
         data = yaml.safe_load(fh) or {}
     if not isinstance(data, dict):

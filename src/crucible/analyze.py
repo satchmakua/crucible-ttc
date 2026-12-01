@@ -23,6 +23,12 @@ def compute_optimal_frontier(cells: list[dict[str, Any]]) -> list[dict[str, Any]
     Walk cells cheapest-first; keep a cell only if it strictly beats the best accuracy
     seen at lower compute. The result is the staircase of "best accuracy achievable at
     or below this many tokens", tagged with the method that achieves it.
+
+    Args:
+        cells: Curve cells, each with its accuracy and mean tokens.
+
+    Returns:
+        The frontier's cells, cheapest first.
     """
     ordered = sorted(cells, key=lambda c: (c["mean_tokens"], -c["accuracy"]))
     frontier: list[dict[str, Any]] = []
@@ -35,7 +41,14 @@ def compute_optimal_frontier(cells: list[dict[str, Any]]) -> list[dict[str, Any]
 
 
 def accuracy_by_difficulty(results: list[Result]) -> dict[str, dict[str, float]]:
-    """Bucket per-problem results by difficulty → {correct, total, accuracy}."""
+    """Bucket per-problem results by difficulty → {correct, total, accuracy}.
+
+    Args:
+        results: Per-problem results; one without a difficulty counts as "unknown".
+
+    Returns:
+        For each difficulty, its correct count, total and accuracy.
+    """
     buckets: dict[str, list[Result]] = {}
     for r in results:
         buckets.setdefault(r.difficulty or "unknown", []).append(r)

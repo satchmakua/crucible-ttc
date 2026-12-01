@@ -42,8 +42,9 @@ curve: ## Regenerate the real 3-seed MATH-500 curve from the committed cassettes
 
 check: lint typecheck test ## Everything CI runs
 
-lint: ## ruff
+lint: ## ruff + docstrings (Google style, checked against the signatures)
 	$(PY) -m ruff check .
+	$(PY) -m pydoclint.main src
 
 typecheck: ## mypy (strict)
 	$(PY) -m mypy src

@@ -52,12 +52,27 @@ _SENTINEL = "__CRUCIBLE_ALL_TESTS_PASSED_9f3c__"
 
 @dataclass(frozen=True)
 class SandboxResult:
+    """The outcome of one sandboxed run.
+
+    Attributes:
+        passed: Whether every test ran clean.
+        detail: Why not, or a note on the run.
+    """
     passed: bool
     detail: str
 
 
 def run_in_sandbox(code: str, tests: list[str], *, timeout: float = 10.0) -> SandboxResult:
-    """Execute `code` + `tests` in an isolated subprocess; pass iff every test ran clean."""
+    """Execute `code` + `tests` in an isolated subprocess; pass iff every test ran clean.
+
+    Args:
+        code: The candidate solution.
+        tests: Test code run after it.
+        timeout: Seconds the run may take before it is killed.
+
+    Returns:
+        Whether it passed, and why not.
+    """
     cpu = max(1, int(timeout) + 1)
     script = (
         _PREAMBLE.format(cpu=cpu)

@@ -48,6 +48,7 @@ dev = [
     "pytest>=8.0,<9",
     "ruff>=0.5,<1",
     "mypy>=1.10,<2",
+    "pydoclint>=0.12,<0.13",
     "types-PyYAML>=6.0",
 ]
 
@@ -68,12 +69,27 @@ target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM", "N", "C4"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "N", "C4", "D"]
 # math-verify wants LaTeX-ish strings; allow them. Tests may have long lines.
-ignore = ["E501"]
+# Dunder methods need no docstring of their own; constructors are documented
+# in their class's docstring (Google style).
+ignore = ["E501", "D105", "D107"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["N802", "N806"]
+"tests/**" = ["N802", "N806", "D"]
+
+# Docstrings must match the signatures: every argument, return, yield and
+# raised exception documented, types left to the annotations.
+[tool.pydoclint]
+style = "google"
+arg-type-hints-in-docstring = false
+check-return-types = false
+check-yield-types = false
+skip-checking-short-docstrings = false
+exclude = '\.git|\.venv|tests'
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

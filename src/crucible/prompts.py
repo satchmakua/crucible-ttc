@@ -17,7 +17,14 @@ MATH_COT_INSTRUCTION = (
 
 
 def build_cot_prompt(problem: Problem) -> str:
-    """A zero-shot chain-of-thought prompt for a math problem."""
+    """A zero-shot chain-of-thought prompt for a math problem.
+
+    Args:
+        problem: The problem.
+
+    Returns:
+        The prompt.
+    """
     return f"{MATH_COT_INSTRUCTION}Problem: {problem.prompt}\n\nSolution:"
 
 
@@ -29,5 +36,12 @@ CODE_INSTRUCTION = (
 
 
 def build_code_prompt(problem: Problem) -> str:
-    """A zero-shot prompt for a code problem (extractor keys on the ```python block)."""
+    """A zero-shot prompt for a code problem (extractor keys on the ```python block).
+
+    Args:
+        problem: The problem.
+
+    Returns:
+        The prompt.
+    """
     return f"{CODE_INSTRUCTION}{problem.prompt}\n"

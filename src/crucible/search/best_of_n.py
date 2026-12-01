@@ -16,7 +16,11 @@ from crucible.search.selectors import SELECTORS
 
 
 class BestOfNStrategy:
-    """Sample `config.n` traces and select one by `config.selection`."""
+    """Sample `config.n` traces and select one by `config.selection`.
+
+    Attributes:
+        name: The method's name, "best_of_n".
+    """
 
     name = "best_of_n"
 
@@ -28,6 +32,21 @@ class BestOfNStrategy:
         process: ProcessVerifier | None,
         config: RunConfig,
     ) -> Trace:
+        """Sample `config.n` complete traces and keep the one the selector picks.
+
+        Args:
+            problem: The problem to solve.
+            policy: The policy to sample from.
+            outcome: The outcome verifier, which the oracle selector consults.
+            process: The PRM, which the prm selector needs.
+            config: The run's settings: N and the selector.
+
+        Returns:
+            The chosen trace; its compute counts every sample and the selection.
+
+        Raises:
+            ValueError: If the selector is unknown.
+        """
         n = max(1, config.n)
         traces = policy.sample_full(
             problem,

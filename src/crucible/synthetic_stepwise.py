@@ -31,7 +31,14 @@ BAD_MARKER = "[BAD]"
 
 @cache
 def _distractor(gold: str | None) -> str:
-    """A wrong answer NOT math-equivalent to gold (so '0' can't collide with '0.0')."""
+    """A wrong answer NOT math-equivalent to gold (so '0' can't collide with '0.0').
+
+    Args:
+        gold: The gold answer, if any.
+
+    Returns:
+        The wrong answer.
+    """
     if gold is None:
         return "0"
     for candidate in ("0", "1", "2", "-1", "7"):
@@ -41,7 +48,16 @@ def _distractor(gold: str | None) -> str:
 
 
 class StepwisePolicy:
-    """A simulated D-step reasoner: emits the gold answer only if every step is good."""
+    """A simulated D-step reasoner: emits the gold answer only if every step is good.
+
+    Args:
+        step_accuracy: The chance each step is good.
+        depth: Steps in a chain.
+        seed: Seeds the policy's random draws.
+
+    Attributes:
+        name: The backend's name, "stepwise".
+    """
 
     name = "stepwise"
 
@@ -73,6 +89,19 @@ class StepwisePolicy:
         temperature: float,
         max_tokens: int,
     ) -> list[Step]:
+        """Sample `n` candidate next steps, each good with probability `step_accuracy`.
+
+        Args:
+            problem: The problem being solved.
+            prefix: The steps taken so far.
+            n: How many candidate steps to sample.
+            temperature: Ignored: goodness is drawn at `step_accuracy`.
+            max_tokens: Ignored: the steps are templates.
+
+        Returns:
+            The candidate steps; the last step of a chain gives the gold answer only if
+            every step before it was good.
+        """
         idx = len(prefix)
         final = idx + 1 >= self.depth
         prefix_all_good = all(GOOD_MARKER in s.text for s in prefix)
@@ -88,6 +117,17 @@ class StepwisePolicy:
     def sample_full(
         self, problem: Problem, *, n: int, temperature: float, max_tokens: int
     ) -> list[Trace]:
+        """Sample `n` complete `depth`-step chains.
+
+        Args:
+            problem: The problem to solve.
+            n: How many traces to sample.
+            temperature: Ignored: goodness is drawn at `step_accuracy`.
+            max_tokens: Ignored: the steps are templates.
+
+        Returns:
+            The traces.
+        """
         traces: list[Trace] = []
         for _ in range(n):
             steps: list[Step] = []
@@ -108,7 +148,16 @@ class StepwisePolicy:
 
 
 class StepRewardPRM:
-    """A simulated step-level PRM: scores steps by their GOOD/BAD marker, with skill."""
+    """A simulated step-level PRM: scores steps by their GOOD/BAD marker, with skill.
+
+    Args:
+        accuracy: The PRM's skill: 1.0 separates good steps from bad cleanly, 0.0 not
+            at all.
+        seed: Seeds the scores' noise.
+
+    Attributes:
+        name: The PRM's name, "step-prm".
+    """
 
     name = "step-prm"
 
@@ -117,6 +166,15 @@ class StepRewardPRM:
         self.seed = seed
 
     def score_steps(self, problem: Problem, prefix: list[Step]) -> list[float]:
+        """Score each step by its marker, with noise seeded by the step's text.
+
+        Args:
+            problem: The problem being solved.
+            prefix: The steps to score.
+
+        Returns:
+            One score per step, or a single 0.0 for an empty prefix.
+        """
         scores: list[float] = []
         spread = (1.0 - self.accuracy) * 0.5
         for i, step in enumerate(prefix):

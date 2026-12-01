@@ -42,6 +42,11 @@ from crucible.report import (
 from crucible.runner import run as run_experiment
 from crucible.runner import run_comparison
 
+# A command's docstring is its --help text. Typer cuts that text at a form feed (\f),
+# so each command's Args and Raises sections sit after one, out of --help. A raw
+# string can't hold a form feed (hence `noqa: D301`). In a one-paragraph docstring
+# a blank line before the form feed would show as an empty paragraph, so it sits
+# right under the summary, which Ruff then reads as one with it (hence D205, D415).
 app = typer.Typer(
     add_completion=False,
     no_args_is_help=True,
@@ -104,7 +109,37 @@ def run(
     output_dir: Annotated[Path, typer.Option(help="where run records are written")] = Path("runs"),
     save: Annotated[bool, typer.Option(help="write a run record to --output-dir")] = True,
 ) -> None:
-    """Execute one experiment and report its accuracy and compute."""
+    """Execute one experiment and report its accuracy and compute.
+    \f
+
+    Args:
+        method: Search method: pass1 | best_of_n | beam | mcts.
+        dataset: Dataset: sample | gsm8k | math500 | math500-hard | code-sample | humaneval | mbpp.
+        policy: Inference backend: mock | synthetic | stepwise | ollama.
+        model: Policy model id for the chosen backend.
+        n: Samples per problem (best_of_n).
+        selection: Best_of_n selector: majority | oracle | prm.
+        temperature: Sampling temperature.
+        max_tokens: Max tokens per generation.
+        limit: Cap the number of problems.
+        seed: Random seed.
+        beam_width: Beam: partial traces kept per round (k).
+        beam_expansions: Beam/mcts: continuations sampled per partial (m).
+        max_steps: Beam/mcts: hard cap on search depth.
+        budget_tokens: Mcts: total token budget per problem (policy + verifier).
+        synthetic_accuracy: Per-problem correctness for --policy synthetic.
+        prm: PRM id for selection=prm ('mock' = simulator).
+        prm_accuracy: Skill of the mock PRM.
+        allow_code_exec: Enable the code-execution sandbox (off by default).
+        record: Record this run's generations to a JSON cassette (H3).
+        record_prm: Record this run's PRM scores to a JSON cassette (H3).
+        config: YAML config; if given, other flags are ignored.
+        output_dir: Where run records are written.
+        save: Write a run record to --output-dir.
+
+    Raises:
+        typer.Exit: With code 1 if the run fails: a bad setting, or an unreachable backend.
+    """  # noqa: D205, D301, D415
     if config is not None:
         cfg = RunConfig.from_yaml(config)
     else:
@@ -152,7 +187,15 @@ def run(
 def report(
     run_dir: Annotated[Path, typer.Argument(help="a run or sweep directory")],
 ) -> None:
-    """Print metrics from a past run, or re-render a sweep's curve."""
+    """Print metrics from a past run, or re-render a sweep's curve.
+    \f
+
+    Args:
+        run_dir: A run or sweep directory.
+
+    Raises:
+        typer.Exit: With code 1 if the directory holds neither a sweep nor a run record.
+    """  # noqa: D205, D301, D415
     sweep_json = run_dir / "sweep.json"
     if sweep_json.exists():
         cells = json.loads(sweep_json.read_text(encoding="utf-8"))
@@ -173,7 +216,15 @@ def report(
 def sweep(
     config: Annotated[Path, typer.Argument(help="a sweep YAML (grid of runs)")],
 ) -> None:
-    """Run a grid of experiments → the accuracy-vs-compute curve."""
+    """Run a grid of experiments → the accuracy-vs-compute curve.
+    \f
+
+    Args:
+        config: A sweep YAML (grid of runs).
+
+    Raises:
+        typer.Exit: With code 1 if the sweep fails: a bad config, or an unreachable backend.
+    """  # noqa: D205, D301, D415
     from crucible.sweep import run_sweep
 
     try:
@@ -212,7 +263,27 @@ def compare(
     """Compare majority / PRM / oracle selection on the SAME best-of-N samples.
 
     Exposes the PRM's selection gap: with a real PRM, oracle >= prm >= majority.
-    """
+
+    \f
+    Args:
+        dataset: Dataset name.
+        policy: Inference backend: mock | synthetic | ollama.
+        model: Policy model id.
+        n: Samples per problem.
+        prm: PRM id ('mock' = simulator).
+        prm_accuracy: Skill of the mock PRM (illustrative).
+        synthetic_accuracy: Accuracy for --policy synthetic.
+        temperature: Sampling temperature.
+        max_tokens: Max tokens per generation.
+        limit: Cap the number of problems.
+        seed: Random seed.
+        output_dir: Where records are written.
+        save: Write records + comparison.png.
+
+    Raises:
+        typer.Exit: With code 1 if the comparison fails: a bad setting, or an unreachable
+            backend.
+    """  # noqa: D301
     cfg = RunConfig(
         method="best_of_n",
         dataset=dataset,
@@ -269,7 +340,28 @@ def bench_record(
 
     The expensive, live step of the lift curve — run it in short --offset chunks, then
     `crucible bench merge` the chunks and `crucible bench curve` the result offline.
-    """
+
+    \f
+    Args:
+        out: Cassette output path (JSON).
+        dataset: Dataset name (math500 / math500-hard / gsm8k / ...).
+        policy: Inference backend: ollama | synthetic | mock.
+        model: Policy model id for the chosen backend.
+        prm: PRM id to score every trace ('mock' = simulator).
+        max_n: Samples generated per problem (the curve's max N).
+        limit: Number of problems in this chunk.
+        offset: Skip this many problems first (chunked captures).
+        seed: Run seed (drives per-sample generation seeds).
+        temperature: Sampling temperature.
+        max_tokens: Max tokens per generation.
+        prm_aggregate: Per-step score reduction: mean | min | last | prod.
+        synthetic_accuracy: Per-problem correctness for --policy synthetic.
+        prm_accuracy: Skill of the mock PRM.
+
+    Raises:
+        typer.Exit: With code 1 if the capture fails or is interrupted; the problems done
+            so far are saved first, with the offset to resume from.
+    """  # noqa: D301
     from crucible.bench import (
         SampleRecord,
         curve_cells,
@@ -365,7 +457,12 @@ def bench_merge(
     fixture: a duplicate problem id (a re-recorded or double-listed chunk) is an error,
     and chunks that disagree on the experiment identity (dataset / model / seed / max_n)
     are refused — pooling *across* seeds is `bench curve`'s job, not merge's.
-    """
+
+    \f
+    Args:
+        cassettes: Chunk cassettes, in order.
+        out: Merged cassette output path.
+    """  # noqa: D301
     from crucible.bench import SampleRecord, load_samples_with_meta, save_samples
 
     def fail(message: str) -> None:
@@ -428,7 +525,16 @@ def bench_curve(
     Pure computation over recorded samples — no GPU, no network. Multiple cassettes
     pool (problems x seeds, like `sweep`); `--run` overlays live beam/MCTS records on
     the same honest compute axis.
-    """
+
+    \f
+    Args:
+        cassettes: Bench cassettes to pool (e.g. one per seed).
+        run: Overlay a live run dir (beam/MCTS) as a point on the curve.
+        difficulty: Keep only these difficulties (comma-separated, e.g. 'level-4,level-5').
+        restrict_to_runs: Restrict cassette problems to those the --run dirs cover (matched-problem comparison).
+        n_values: Comma-separated N values (default: powers of 2 up to the recorded max).
+        out_dir: Where cells.json + curve.png go (default runs/bench-<timestamp>).
+    """  # noqa: D301
     from crucible.bench import (
         SampleRecord,
         cell_from_run,
@@ -531,6 +637,7 @@ def version() -> None:
 
 
 def main() -> None:
+    """Run the CLI, its console streams set to UTF-8 where they allow it."""
     # Make output robust on consoles whose code page can't encode UTF-8 (common on
     # Windows when piped). Console text is ASCII-safe regardless; this just prevents a
     # crash if a future code path prints richer content.

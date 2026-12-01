@@ -1,4 +1,4 @@
-"""A tiny bundled math dataset + scripted model outputs for the mock backend.
+r"""A tiny bundled math dataset + scripted model outputs for the mock backend.
 
 Six GSM8K-style problems with gold answers, paired with canned "model" completions —
 four correct, two wrong — so a `pass1` run on the mock backend yields a deterministic,

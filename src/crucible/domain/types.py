@@ -13,7 +13,15 @@ from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class Compute:
-    """Resources spent producing a trace or a whole run. Counts *both* models."""
+    """Resources spent producing a trace or a whole run. Counts *both* models.
+
+    Attributes:
+        policy_gen_tokens: Tokens the policy generated.
+        policy_forward_calls: Calls made to the policy.
+        verifier_forward_calls: Calls made to a verifier.
+        verifier_gen_tokens: Tokens a verifier scored or generated.
+        wall_seconds: Wall-clock time spent.
+    """
 
     policy_gen_tokens: int = 0
     policy_forward_calls: int = 0
@@ -38,7 +46,15 @@ class Compute:
 
 @dataclass(frozen=True)
 class Problem:
-    """One task to solve. Math problems carry a gold `answer`; code carries `tests`."""
+    """One task to solve. Math problems carry a gold `answer`; code carries `tests`.
+
+    Attributes:
+        id: The problem's id, unique within its dataset.
+        prompt: The problem's text.
+        answer: The gold answer, for math.
+        tests: Test code that must run clean, for code.
+        difficulty: The dataset's difficulty label, if any.
+    """
 
     id: str
     prompt: str
@@ -49,7 +65,12 @@ class Problem:
 
 @dataclass(frozen=True)
 class Step:
-    """A contiguous chunk of a reasoning trace that search can branch on / score."""
+    """A contiguous chunk of a reasoning trace that search can branch on / score.
+
+    Attributes:
+        text: The step's text.
+        token_count: The tokens it took.
+    """
 
     text: str
     token_count: int
@@ -57,7 +78,13 @@ class Step:
 
 @dataclass
 class Trace:
-    """A (partial or complete) reasoning trace plus the compute that produced it."""
+    """A (partial or complete) reasoning trace plus the compute that produced it.
+
+    Attributes:
+        steps: The trace's steps, in order.
+        final_answer: The answer it gives, if one was extracted.
+        compute: What producing it cost.
+    """
 
     steps: list[Step] = field(default_factory=list)
     final_answer: str | None = None
@@ -71,7 +98,12 @@ class Trace:
 
 @dataclass(frozen=True)
 class Verdict:
-    """The outcome verifier's judgement of a trace."""
+    """The outcome verifier's judgement of a trace.
+
+    Attributes:
+        correct: Whether the trace solves the problem.
+        detail: Why, for the run record.
+    """
 
     correct: bool
     detail: str = ""
@@ -79,7 +111,18 @@ class Verdict:
 
 @dataclass(frozen=True)
 class Result:
-    """One (problem × method) outcome row — the unit the report aggregates over."""
+    """One (problem × method) outcome row — the unit the report aggregates over.
+
+    Attributes:
+        problem_id: The problem's id.
+        method: The search method.
+        dataset: The dataset's name.
+        correct: The outcome verifier's verdict on the chosen trace.
+        predicted: The chosen trace's answer, if any.
+        gold: The gold answer, if any.
+        compute: Everything the search spent on this problem.
+        difficulty: The problem's difficulty label, if any.
+    """
 
     problem_id: str
     method: str

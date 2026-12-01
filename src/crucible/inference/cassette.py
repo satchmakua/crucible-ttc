@@ -25,7 +25,15 @@ from crucible.domain.types import Compute, Problem, Step, Trace
 
 
 def step_key(problem_id: str, prefix: list[Step]) -> str:
-    """Stable identity of a (problem, partial-trace) call across record and replay."""
+    """Stable identity of a (problem, partial-trace) call across record and replay.
+
+    Args:
+        problem_id: The problem's id.
+        prefix: The steps taken so far.
+
+    Returns:
+        The key the call's responses are filed under.
+    """
     digest = hashlib.sha256("\x1f".join(s.text for s in prefix).encode("utf-8")).hexdigest()
     return f"{problem_id}:{digest[:16]}"
 
@@ -67,7 +75,15 @@ def _problem_from_dict(data: dict[str, Any]) -> Problem:
 
 
 class RecordingPolicy:
-    """Wraps a real `PolicyModel`, forwarding calls and recording every response."""
+    """Wraps a real `PolicyModel`, forwarding calls and recording every response.
+
+    Args:
+        inner: The policy to forward to.
+        path: Where `save` writes the cassette.
+
+    Attributes:
+        name: The wrapper's name, "recording".
+    """
 
     name = "recording"
 
@@ -87,6 +103,17 @@ class RecordingPolicy:
     def sample_full(
         self, problem: Problem, *, n: int, temperature: float, max_tokens: int
     ) -> list[Trace]:
+        """Sample from the inner policy and record the traces under the problem's id.
+
+        Args:
+            problem: The problem to solve.
+            n: How many traces to sample.
+            temperature: The sampling temperature.
+            max_tokens: The most tokens one trace may hold.
+
+        Returns:
+            The inner policy's traces.
+        """
         traces = self._inner.sample_full(
             problem, n=n, temperature=temperature, max_tokens=max_tokens
         )
@@ -99,6 +126,18 @@ class RecordingPolicy:
     def sample_step(
         self, problem: Problem, prefix: list[Step], *, n: int, temperature: float, max_tokens: int
     ) -> list[Step]:
+        """Sample steps from the inner policy and record the batch under its step key.
+
+        Args:
+            problem: The problem being solved.
+            prefix: The steps taken so far.
+            n: How many candidate steps to sample.
+            temperature: The sampling temperature.
+            max_tokens: The most tokens one step may hold.
+
+        Returns:
+            The inner policy's steps.
+        """
         steps = self._inner.sample_step(
             problem, prefix, n=n, temperature=temperature, max_tokens=max_tokens
         )
@@ -110,7 +149,11 @@ class RecordingPolicy:
         return steps
 
     def save(self) -> Path:
-        """Write the captured problems + traces + step batches to a JSON cassette."""
+        """Write the captured problems + traces + step batches to a JSON cassette.
+
+        Returns:
+            The cassette's path.
+        """
         data = {
             "backend": getattr(self._inner, "name", "unknown"),
             # Self-describing provenance: which model, sampled how. Without this a
@@ -142,7 +185,15 @@ class RecordingPolicy:
 
 
 class CassettePolicy:
-    """Replays a recorded cassette — no network, no model, fully deterministic."""
+    """Replays a recorded cassette — no network, no model, fully deterministic.
+
+    Args:
+        records: The recorded traces by problem id.
+        steps: The recorded step batches by step key, in the order they were drawn.
+
+    Attributes:
+        name: The backend's name, "cassette".
+    """
 
     name = "cassette"
 
@@ -158,6 +209,17 @@ class CassettePolicy:
     def sample_full(
         self, problem: Problem, *, n: int, temperature: float, max_tokens: int
     ) -> list[Trace]:
+        """Replay a problem's recorded traces, cycling through them to make `n`.
+
+        Args:
+            problem: The problem to solve.
+            n: How many traces to return.
+            temperature: Ignored: the cassette was sampled already.
+            max_tokens: Ignored: the cassette was sampled already.
+
+        Returns:
+            The recorded traces, or `n` empty traces for a problem the cassette lacks.
+        """
         traces = self._records.get(problem.id)
         if not traces:
             return [Trace(steps=[], final_answer=None, compute=Compute()) for _ in range(n)]
@@ -170,6 +232,22 @@ class CassettePolicy:
         # recorded run did) means the replayed search diverged from what was captured —
         # a real failure, not a zero. Fabricating empty steps here would let a diverged
         # beam/MCTS replay report confident wrong numbers.
+        """Replay the next recorded step batch for this problem and prefix.
+
+        Args:
+            problem: The problem being solved.
+            prefix: The steps taken so far.
+            n: Ignored: the batch holds what was sampled.
+            temperature: Ignored: the cassette was sampled already.
+            max_tokens: Ignored: the cassette was sampled already.
+
+        Returns:
+            The recorded batch of steps.
+
+        Raises:
+            KeyError: If the cassette has no batch left for this call, which means the
+                replayed search diverged from the recorded one.
+        """
         key = step_key(problem.id, prefix)
         batches = self._steps.get(key)
         cursor = self._cursors.get(key, 0)
@@ -183,7 +261,13 @@ class CassettePolicy:
 
 
 class CassetteBundle(NamedTuple):
-    """Everything a cassette holds: problems, full traces, and step batches."""
+    """Everything a cassette holds: problems, full traces, and step batches.
+
+    Attributes:
+        problems: The problems, in recorded order.
+        traces: The recorded traces by problem id.
+        steps: The recorded step batches by step key.
+    """
 
     problems: list[Problem]
     traces: dict[str, list[Trace]]
@@ -191,13 +275,27 @@ class CassetteBundle(NamedTuple):
 
 
 def load_cassette(path: str | Path) -> tuple[list[Problem], dict[str, list[Trace]]]:
-    """Load a cassette into (problems, id → traces) for offline replay."""
+    """Load a cassette into (problems, id → traces) for offline replay.
+
+    Args:
+        path: The cassette to read.
+
+    Returns:
+        The problems, and the recorded traces by problem id.
+    """
     bundle = load_bundle(path)
     return bundle.problems, bundle.traces
 
 
 def load_bundle(path: str | Path) -> CassetteBundle:
-    """Load a full cassette (traces + step batches); older trace-only files still work."""
+    """Load a full cassette (traces + step batches); older trace-only files still work.
+
+    Args:
+        path: The cassette to read.
+
+    Returns:
+        The cassette's problems, traces and step batches.
+    """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     problems: list[Problem] = []
     seen: set[str] = set()
@@ -226,7 +324,15 @@ def load_bundle(path: str | Path) -> CassetteBundle:
 
 
 class RecordingProcessVerifier:
-    """Wraps a real `ProcessVerifier`, recording every score_steps call by step key."""
+    """Wraps a real `ProcessVerifier`, recording every score_steps call by step key.
+
+    Args:
+        inner: The PRM to forward to.
+        path: Where `save` writes the cassette.
+
+    Attributes:
+        name: The wrapper's name, "recording-prm".
+    """
 
     name = "recording-prm"
 
@@ -236,6 +342,15 @@ class RecordingProcessVerifier:
         self._records: dict[str, list[float]] = {}
 
     def score_steps(self, problem: Problem, prefix: list[Step]) -> list[float]:
+        """Score with the inner PRM and record the scores under the step key.
+
+        Args:
+            problem: The problem being solved.
+            prefix: The steps to score.
+
+        Returns:
+            The inner PRM's scores.
+        """
         scores = self._inner.score_steps(problem, prefix)
         # A deterministic PRM returns the same scores for the same prefix, so a repeat
         # key (e.g. a terminal beam rescored each round) just overwrites with equals.
@@ -243,6 +358,11 @@ class RecordingProcessVerifier:
         return list(scores)
 
     def save(self) -> Path:
+        """Write the recorded scores, with the PRM's name and model, to a JSON cassette.
+
+        Returns:
+            The cassette's path.
+        """
         data = {
             "prm": getattr(self._inner, "name", "unknown"),
             "model_id": getattr(self._inner, "model_id", None),
@@ -254,7 +374,14 @@ class RecordingProcessVerifier:
 
 
 class CassetteProcessVerifier:
-    """Replays recorded PRM scores. A missing key means the search diverged — raise."""
+    """Replays recorded PRM scores. A missing key means the search diverged — raise.
+
+    Args:
+        records: The recorded scores by step key.
+
+    Attributes:
+        name: The PRM's name, "cassette-prm".
+    """
 
     name = "cassette-prm"
 
@@ -262,6 +389,19 @@ class CassetteProcessVerifier:
         self._records = records
 
     def score_steps(self, problem: Problem, prefix: list[Step]) -> list[float]:
+        """Replay the recorded scores for this problem and prefix.
+
+        Args:
+            problem: The problem being solved.
+            prefix: The steps to score.
+
+        Returns:
+            The recorded scores.
+
+        Raises:
+            KeyError: If the cassette has no scores for this call, which means the replayed
+                search diverged from the recorded one.
+        """
         key = step_key(problem.id, prefix)
         if key not in self._records:
             raise KeyError(
@@ -272,6 +412,13 @@ class CassetteProcessVerifier:
 
 
 def load_prm_cassette(path: str | Path) -> dict[str, list[float]]:
-    """Load a PRM cassette into the key → scores mapping `CassetteProcessVerifier` takes."""
+    """Load a PRM cassette into the key → scores mapping `CassetteProcessVerifier` takes.
+
+    Args:
+        path: The cassette to read.
+
+    Returns:
+        The recorded scores by step key.
+    """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     return {str(k): [float(v) for v in vs] for k, vs in data["records"].items()}

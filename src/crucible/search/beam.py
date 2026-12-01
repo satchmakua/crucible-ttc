@@ -26,7 +26,11 @@ def _is_terminal(trace: Trace) -> bool:
 
 
 class BeamStrategy:
-    """Keep the top-k partial traces each round, scored by the PRM."""
+    """Keep the top-k partial traces each round, scored by the PRM.
+
+    Attributes:
+        name: The method's name, "beam".
+    """
 
     name = "beam"
 
@@ -38,6 +42,22 @@ class BeamStrategy:
         process: ProcessVerifier | None,
         config: RunConfig,
     ) -> Trace:
+        """Search step by step, keeping the `beam_width` best partial traces each round.
+
+        Args:
+            problem: The problem to solve.
+            policy: The policy to sample steps from.
+            outcome: Not used: the PRM alone guides the search.
+            process: The PRM that scores partial traces.
+            config: The run's settings: beam width, expansions and the depth cap.
+
+        Returns:
+            The best completed trace by PRM score, or the best partial one if none
+            completed; its compute counts the whole search.
+
+        Raises:
+            ValueError: If no PRM is configured.
+        """
         if process is None:
             raise ValueError("beam search needs a process verifier — pass --prm.")
         k = max(1, config.beam_width)

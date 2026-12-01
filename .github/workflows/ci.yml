@@ -26,6 +26,9 @@ jobs:
       - name: Lint (ruff)
         run: ruff check .
 
+      - name: Docstrings (pydoclint)
+        run: pydoclint src
+
       - name: Typecheck (mypy)
         run: mypy src
 

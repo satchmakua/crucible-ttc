@@ -1,4 +1,4 @@
-"""OllamaPolicy — the default real backend (native Windows).
+r"""OllamaPolicy — the default real backend (native Windows).
 
 Talks to a running Ollama server's HTTP API. Token counts come straight from Ollama's
 `eval_count`, so compute accounting stays honest. The prompt is built by
@@ -26,7 +26,22 @@ DEFAULT_HOST = "http://localhost:11434"
 
 
 class OllamaPolicy:
-    """`PolicyModel` backed by an Ollama server (`/api/generate`)."""
+    """`PolicyModel` backed by an Ollama server (`/api/generate`).
+
+    Args:
+        model: The Ollama model to sample from, such as ``qwen2.5:1.5b-instruct``.
+        host: The server's URL; by default ``OLLAMA_HOST``, else the local default.
+        max_step_tokens: The most tokens one step may hold.
+        timeout: Seconds to wait for a reply.
+        prompt_builder: Turns a problem into the prompt sent.
+        client: An `httpx.Client` to send requests through, such as one on a mock
+            transport in tests; None opens a short-lived client per request.
+        seed: The run seed each request's seed derives from; None leaves Ollama
+            unseeded.
+
+    Attributes:
+        name: The backend's name, "ollama".
+    """
 
     name = "ollama"
 
@@ -56,6 +71,12 @@ class OllamaPolicy:
         stays diverse while a whole run is reproducible for a fixed run seed — which
         is what makes "3 seeds" a real, re-runnable experiment rather than three
         arbitrary reruns. None (no run seed) leaves Ollama unseeded.
+
+        Args:
+            *parts: What identifies the call: the problem, the sample index, the prefix.
+
+        Returns:
+            The request's seed, or None without a run seed.
         """
         if self._seed is None:
             return None
@@ -98,6 +119,17 @@ class OllamaPolicy:
     def sample_full(
         self, problem: Problem, *, n: int, temperature: float, max_tokens: int
     ) -> list[Trace]:
+        """Sample `n` complete traces, one request each, with token counts from Ollama.
+
+        Args:
+            problem: The problem to solve.
+            n: How many traces to sample.
+            temperature: The sampling temperature.
+            max_tokens: The most tokens one trace may hold.
+
+        Returns:
+            The traces.
+        """
         prompt = self._prompt_builder(problem)
         traces: list[Trace] = []
         for i in range(n):
@@ -120,6 +152,18 @@ class OllamaPolicy:
         temperature: float,
         max_tokens: int,
     ) -> list[Step]:
+        """Sample `n` candidate next steps, continuing the prompt with the prefix's text.
+
+        Args:
+            problem: The problem being solved.
+            prefix: The steps taken so far.
+            n: How many candidate steps to sample.
+            temperature: The sampling temperature.
+            max_tokens: The most tokens one step may hold (capped at `max_step_tokens`).
+
+        Returns:
+            The candidate steps.
+        """
         base = self._prompt_builder(problem)
         prefix_text = "\n\n".join(s.text for s in prefix)
         prompt = f"{base}\n\n{prefix_text}".strip()
