@@ -40,10 +40,27 @@ _SCRIPTS = {
 
 
 def available_datasets() -> list[str]:
+    """The names `load_dataset` accepts, bundled and downloadable.
+
+    Returns:
+        The names, sorted.
+    """
     return sorted({*_BUNDLED, *_LOADERS})
 
 
 def load_dataset(name: str, *, limit: int | None = None) -> list[Problem]:
+    """Load a dataset by name: a bundled one, or one from the Hugging Face hub.
+
+    Args:
+        name: The dataset's name.
+        limit: The most problems to load; None for all of them.
+
+    Returns:
+        The problems.
+
+    Raises:
+        ValueError: If no dataset has that name.
+    """
     if name in _BUNDLED:
         problems = list(_BUNDLED[name])
         return problems[:limit] if limit is not None else problems
@@ -55,5 +72,12 @@ def load_dataset(name: str, *, limit: int | None = None) -> list[Problem]:
 
 
 def scripts_for(name: str) -> dict[str, list[str]]:
-    """Canned mock-backend outputs for a dataset (only bundled sets have them)."""
+    """Canned mock-backend outputs for a dataset (only bundled sets have them).
+
+    Args:
+        name: The dataset's name.
+
+    Returns:
+        The scripted completions per problem id; empty for a dataset without them.
+    """
     return dict(_SCRIPTS.get(name, {}))

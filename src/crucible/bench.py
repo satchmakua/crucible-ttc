@@ -32,6 +32,14 @@ from crucible.verify import aggregate_scores, extract_final_answer
 
 @dataclass
 class TraceRecord:
+    """One recorded sample of a problem, already scored.
+
+    Attributes:
+        text: The trace's full text.
+        tokens: Total generated tokens for this trace (policy side).
+        correct: The outcome verifier's verdict on this trace.
+        prm_score: The aggregate PRM score, or None if no PRM was set.
+    """
     text: str
     tokens: int  # total generated tokens for this trace (policy side)
     correct: bool  # outcome verifier on this trace
@@ -40,6 +48,14 @@ class TraceRecord:
 
 @dataclass
 class SampleRecord:
+    """Every recorded sample of one problem.
+
+    Attributes:
+        problem_id: The problem's id.
+        gold: The gold answer, if the problem has one.
+        difficulty: The problem's difficulty label, if any.
+        traces: The recorded samples, in the order they were drawn.
+    """
     problem_id: str
     gold: str | None
     difficulty: str | None
@@ -58,6 +74,16 @@ def record_samples(
     `offset` skips the first problems so a long capture can run in short chunks
     (the dev GPU's documented TDR risk on long inference) and be merged after;
     `config.limit` is the chunk size, not the absolute end index.
+
+    Args:
+        config: The run to capture: dataset, policy, PRM and sampling settings.
+        max_n: Samples drawn per problem.
+        offset: Problems to skip before the chunk starts.
+        progress: Called after each problem with the count done, the chunk's size and
+            the new record, so a caller can save as it goes.
+
+    Returns:
+        One record per problem in the chunk.
     """
     limit = None if config.limit is None else offset + config.limit
     problems = load_dataset(config.dataset, limit=limit)[offset:]
@@ -94,6 +120,16 @@ def record_samples(
 
 
 def save_samples(records: list[SampleRecord], path: str | Path, meta: dict[str, Any]) -> Path:
+    """Write sample records and their metadata to a JSON cassette.
+
+    Args:
+        records: The records to write.
+        path: Where to write; missing parent folders are created.
+        meta: The capture's identity (dataset, model, seed, max N, ...).
+
+    Returns:
+        The path written.
+    """
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
@@ -104,6 +140,14 @@ def save_samples(records: list[SampleRecord], path: str | Path, meta: dict[str, 
 
 
 def load_samples_with_meta(path: str | Path) -> tuple[list[SampleRecord], dict[str, Any]]:
+    """Read a bench cassette's records and its metadata.
+
+    Args:
+        path: The cassette to read.
+
+    Returns:
+        The records, and the metadata (empty if the file has none).
+    """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     records = [
         SampleRecord(
@@ -119,6 +163,14 @@ def load_samples_with_meta(path: str | Path) -> tuple[list[SampleRecord], dict[s
 
 
 def load_samples(path: str | Path) -> list[SampleRecord]:
+    """Read a bench cassette's records, without its metadata.
+
+    Args:
+        path: The cassette to read.
+
+    Returns:
+        The records.
+    """
     records, _meta = load_samples_with_meta(path)
     return records
 
@@ -129,7 +181,16 @@ def filter_records(
     difficulties: set[str] | None = None,
     problem_ids: set[str] | None = None,
 ) -> list[SampleRecord]:
-    """Restrict a cassette to a difficulty band and/or an explicit problem set."""
+    """Restrict a cassette to a difficulty band and/or an explicit problem set.
+
+    Args:
+        records: The records to filter.
+        difficulties: Keep only these difficulties; None keeps every one.
+        problem_ids: Keep only these problems; None keeps every one.
+
+    Returns:
+        The records that pass both filters, in their order.
+    """
     out = records
     if difficulties is not None:
         out = [r for r in out if r.difficulty in difficulties]
@@ -139,7 +200,14 @@ def filter_records(
 
 
 def default_n_values(max_n: int) -> list[int]:
-    """Powers of two up to `max_n` (inclusive) — the standard best-of-N ladder."""
+    """Powers of two up to `max_n` (inclusive) — the standard best-of-N ladder.
+
+    Args:
+        max_n: The largest N recorded.
+
+    Returns:
+        1, 2, 4, ... up to `max_n`.
+    """
     values = []
     n = 1
     while n < max_n:
@@ -169,7 +237,17 @@ def _select(selector: str, traces: list[TraceRecord]) -> TraceRecord:
 def curve_cells(
     records: list[SampleRecord], n_values: list[int], *, has_prm: bool
 ) -> list[dict[str, Any]]:
-    """Compute accuracy-vs-compute cells (pass1 + best_of_n selectors) from the cassette."""
+    """Compute accuracy-vs-compute cells (pass1 + best_of_n selectors) from the cassette.
+
+    Args:
+        records: The pooled records.
+        n_values: The best-of-N values to compute cells for.
+        has_prm: Whether every record is PRM-scored, so the prm selector gets cells.
+
+    Returns:
+        One cell per method, selector and N: its counts, accuracy, Wilson CI and mean
+        tokens.
+    """
     cells: list[dict[str, Any]] = []
 
     # pass@1 — a single sample.
@@ -234,6 +312,14 @@ def cell_from_run(
     unfiltered beam point (a matched comparison that silently isn't). `mean_tokens` is
     total tokens (policy + verifier) over the kept problems, on the same honest axis as
     the cassette cells; the Wilson CI is recomputed on the subset.
+
+    Args:
+        run_dir: The run's record directory.
+        keep_ids: Keep only these problems; None keeps every one.
+        difficulties: Keep only these difficulties; None keeps every one.
+
+    Returns:
+        The run's cell, in the same shape as `curve_cells`' cells.
     """
     run_dir = Path(run_dir)
     config = RunConfig.from_dict(json.loads((run_dir / "config.json").read_text(encoding="utf-8")))
@@ -258,7 +344,14 @@ def cell_from_run(
 
 
 def run_problem_ids(run_dir: str | Path) -> set[str]:
-    """The problem ids a run touched (from results.csv) — for matched-problem curves."""
+    """The problem ids a run touched (from results.csv) — for matched-problem curves.
+
+    Args:
+        run_dir: The run's record directory.
+
+    Returns:
+        The ids of every problem in the run.
+    """
     return {row["problem_id"] for row in _read_results(Path(run_dir))}
 
 
@@ -268,6 +361,12 @@ def records_have_consistent_prm(records: list[SampleRecord]) -> tuple[bool, bool
     Pooling scored and unscored records silently blends pass@1 into the 'prm' curve
     line (an unscored trace ranks at the sentinel, so selection falls back to the first
     sample) while still charging PRM compute — so the caller errors on a mixed pool.
+
+    Args:
+        records: The pooled records.
+
+    Returns:
+        Whether any record is PRM-scored, and whether every record is.
     """
     flags = [bool(r.traces) and all(t.prm_score is not None for t in r.traces) for r in records]
     return any(flags), all(flags)

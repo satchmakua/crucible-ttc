@@ -62,7 +62,16 @@ def _summary_dict(summary: RunSummary) -> dict[str, Any]:
 def write_run_record(
     summary: RunSummary, base_dir: str | Path | None = None, name: str | None = None
 ) -> Path:
-    """Persist the run to `<output_dir>/<name|timestamp>/` and return that directory."""
+    """Persist the run to `<output_dir>/<name|timestamp>/` and return that directory.
+
+    Args:
+        summary: The run.
+        base_dir: The folder to write under; None for the config's output directory.
+        name: The run directory's name; None for a timestamp.
+
+    Returns:
+        The run directory.
+    """
     root = Path(base_dir) if base_dir is not None else Path(summary.config.output_dir)
     run_dir = root / (name or datetime.now().strftime("%Y-%m-%dT%H-%M-%S-%f"))
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -100,7 +109,12 @@ def write_run_record(
 
 
 def print_summary(summary: RunSummary, console: Console | None = None) -> None:
-    """Pretty-print the per-problem results and the headline metrics."""
+    """Pretty-print the per-problem results and the headline metrics.
+
+    Args:
+        summary: The run.
+        console: Where to print; None for a new console.
+    """
     console = console or Console()
 
     per = Table(title=f"{summary.config.method} / {summary.config.dataset}", title_style="bold")
@@ -132,7 +146,17 @@ def print_summary(summary: RunSummary, console: Console | None = None) -> None:
 
 
 def read_summary(run_dir: str | Path) -> dict[str, Any]:
-    """Load a previously written `summary.json`."""
+    """Load a previously written `summary.json`.
+
+    Args:
+        run_dir: The run's record directory.
+
+    Returns:
+        The summary's data.
+
+    Raises:
+        FileNotFoundError: If the directory holds no ``summary.json``.
+    """
     path = Path(run_dir) / "summary.json"
     if not path.exists():
         raise FileNotFoundError(f"no summary.json in {run_dir}")
@@ -141,7 +165,12 @@ def read_summary(run_dir: str | Path) -> dict[str, Any]:
 
 
 def print_record(data: dict[str, Any], console: Console | None = None) -> None:
-    """Print a summary dict loaded from disk (used by the `report` command)."""
+    """Print a summary dict loaded from disk (used by the `report` command).
+
+    Args:
+        data: The summary, as `read_summary` returns it.
+        console: Where to print; None for a new console.
+    """
     console = console or Console()
     table = Table(show_header=False, box=None, title=f"{data['method']} / {data['dataset']}")
     table.add_column(style="bold")
@@ -165,7 +194,12 @@ def _curve_label(cell: dict[str, Any]) -> str:
 
 
 def print_sweep(cells: list[dict[str, Any]], console: Console | None = None) -> None:
-    """Print a sweep's cells as an accuracy-vs-compute table."""
+    """Print a sweep's cells as an accuracy-vs-compute table.
+
+    Args:
+        cells: The sweep's cells.
+        console: Where to print; None for a new console.
+    """
     console = console or Console()
     table = Table(title="sweep: accuracy vs compute", title_style="bold")
     table.add_column("method")
@@ -185,7 +219,12 @@ def print_sweep(cells: list[dict[str, Any]], console: Console | None = None) -> 
 
 
 def print_frontier(cells: list[dict[str, Any]], console: Console | None = None) -> None:
-    """Print the compute-optimal frontier: best method + accuracy at each budget step."""
+    """Print the compute-optimal frontier: best method + accuracy at each budget step.
+
+    Args:
+        cells: The cells to find the frontier of.
+        console: Where to print; None for a new console.
+    """
     from crucible.analyze import compute_optimal_frontier
 
     console = console or Console()
@@ -199,7 +238,15 @@ def print_frontier(cells: list[dict[str, Any]], console: Console | None = None) 
 
 
 def render_curve(cells: list[dict[str, Any]], out_path: str | Path) -> Path:
-    """Render the accuracy-vs-compute curve (one line per method/selector) to a PNG."""
+    """Render the accuracy-vs-compute curve (one line per method/selector) to a PNG.
+
+    Args:
+        cells: The cells to plot.
+        out_path: Where to write the PNG.
+
+    Returns:
+        The PNG's path.
+    """
     import matplotlib
 
     matplotlib.use("Agg")  # headless: no display needed
@@ -259,7 +306,12 @@ def _ordered(summaries: dict[str, RunSummary]) -> list[str]:
 
 
 def print_comparison(summaries: dict[str, RunSummary], console: Console | None = None) -> None:
-    """Print majority / prm / oracle accuracy on the same samples + gap to oracle."""
+    """Print majority / prm / oracle accuracy on the same samples + gap to oracle.
+
+    Args:
+        summaries: Each selector's run, by selector.
+        console: Where to print; None for a new console.
+    """
     console = console or Console()
     oracle_acc = summaries["oracle"].accuracy if "oracle" in summaries else 0.0
     table = Table(title="selection gap: best-of-N (same samples)", title_style="bold")
@@ -283,7 +335,15 @@ def print_comparison(summaries: dict[str, RunSummary], console: Console | None =
 
 
 def render_comparison(summaries: dict[str, RunSummary], out_path: str | Path) -> Path:
-    """Bar chart of accuracy per selector (same samples), with Wilson error bars."""
+    """Bar chart of accuracy per selector (same samples), with Wilson error bars.
+
+    Args:
+        summaries: Each selector's run, by selector.
+        out_path: Where to write the PNG.
+
+    Returns:
+        The PNG's path.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
@@ -313,7 +373,15 @@ def render_comparison(summaries: dict[str, RunSummary], out_path: str | Path) ->
 def write_comparison_record(
     summaries: dict[str, RunSummary], base_dir: str | Path | None = None
 ) -> Path:
-    """Write per-selector records + comparison.json + comparison.png; return the dir."""
+    """Write per-selector records + comparison.json + comparison.png; return the dir.
+
+    Args:
+        summaries: Each selector's run, by selector.
+        base_dir: The folder to write under; None for the config's output directory.
+
+    Returns:
+        The new, timestamped comparison directory.
+    """
     any_cfg = next(iter(summaries.values())).config
     root = Path(base_dir) if base_dir is not None else Path(any_cfg.output_dir)
     comp_dir = root / datetime.now().strftime("compare-%Y-%m-%dT%H-%M-%S")

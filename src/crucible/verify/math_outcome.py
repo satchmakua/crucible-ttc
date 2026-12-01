@@ -25,14 +25,20 @@ for _name in ("math_verify", "math_verify.utils", "math_verify.grader", "math_ve
 
 
 def _candidate_forms(s: str) -> list[str]:
-    """The delimited form first, then the raw string.
+    r"""The delimited form first, then the raw string.
 
     math-verify's LaTeX extractor is built for *delimited* math. MATH-500 golds and
-    extracted ``\\boxed`` contents are bare, and bare compound answers parse wrong:
-    ``\\left( 3, \\frac{\\pi}{2} \\right)`` extracts as just ``3`` and the matching
-    tuple ``(3, \\frac{\\pi}{2})`` as nothing — a systematic false negative on
+    extracted ``\boxed`` contents are bare, and bare compound answers parse wrong:
+    ``\left( 3, \frac{\pi}{2} \right)`` extracts as just ``3`` and the matching
+    tuple ``(3, \frac{\pi}{2})`` as nothing — a systematic false negative on
     tuple/interval/coordinate answers (and a lurking ``3 == 3`` false positive).
     ``$``-wrapping restores full-fidelity parses.
+
+    Args:
+        s: An answer, bare.
+
+    Returns:
+        The answer wrapped in ``$``, then as it was; only as it was if it has a ``$``.
     """
     if "$" in s:
         return [s]
@@ -56,7 +62,15 @@ def _math_verify_equal(pred: str, gold: str) -> bool:
 
 
 def _fallback_equal(pred: str, gold: str) -> bool:
-    """Used only if math-verify raises: normalized string, then SymPy equivalence."""
+    """Used only if math-verify raises: normalized string, then SymPy equivalence.
+
+    Args:
+        pred: The predicted answer.
+        gold: The gold answer.
+
+    Returns:
+        Whether they are equal.
+    """
     a, b = pred.strip(), gold.strip()
     if a == b:
         return True
@@ -70,7 +84,15 @@ def _fallback_equal(pred: str, gold: str) -> bool:
 
 
 def math_equal(pred: str, gold: str) -> bool:
-    """True if `pred` is mathematically equivalent to `gold`."""
+    """True if `pred` is mathematically equivalent to `gold`.
+
+    Args:
+        pred: The predicted answer.
+        gold: The gold answer.
+
+    Returns:
+        Whether they are equivalent.
+    """
     try:
         return _math_verify_equal(pred, gold)
     except Exception:
@@ -78,11 +100,24 @@ def math_equal(pred: str, gold: str) -> bool:
 
 
 class MathOutcomeVerifier:
-    """`OutcomeVerifier` for math: extract the final answer, check equivalence."""
+    """`OutcomeVerifier` for math: extract the final answer, check equivalence.
+
+    Attributes:
+        name: The verifier's name, "math".
+    """
 
     name = "math"
 
     def verify(self, problem: Problem, trace: Trace) -> Verdict:
+        """Check the trace's final answer against the gold answer.
+
+        Args:
+            problem: The problem, with its gold answer.
+            trace: The trace to judge.
+
+        Returns:
+            The verdict, its detail naming the predicted and gold answers.
+        """
         if problem.answer is None:
             return Verdict(correct=False, detail="problem has no gold answer")
         predicted = extract_final_answer(trace.text)

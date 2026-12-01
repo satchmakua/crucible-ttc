@@ -36,12 +36,27 @@ def has_explicit_answer(text: str) -> bool:
     Deliberately ignores the bare-number fallback that `extract_final_answer` uses, so a
     mid-reasoning "Step 2" isn't mistaken for a final answer — this is how search decides
     whether a partial trace is *terminal*.
+
+    Args:
+        text: The trace's text.
+
+    Returns:
+        Whether it has one.
     """
     return bool(_BOXED.search(text) or _ANSWER_PHRASE.search(text))
 
 
 def extract_final_answer(text: str) -> str | None:
-    """Best-effort extraction of the final answer string from `text`."""
+    r"""Best-effort extraction of the final answer string from `text`.
+
+    Tries the last ``\boxed{}``, then an "answer is" phrase, then the last number.
+
+    Args:
+        text: The trace's text.
+
+    Returns:
+        The answer, or None if nothing looks like one.
+    """
     if not text:
         return None
 

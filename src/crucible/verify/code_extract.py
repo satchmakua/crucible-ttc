@@ -12,7 +12,14 @@ _FENCE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.DOTALL | re.IGNORECASE
 
 
 def extract_code(text: str) -> str:
-    """Return the candidate code from `text` (last fenced block, else the whole text)."""
+    """Return the candidate code from `text` (last fenced block, else the whole text).
+
+    Args:
+        text: The trace's text.
+
+    Returns:
+        The code.
+    """
     blocks: list[str] = _FENCE.findall(text)
     if blocks:
         return str(blocks[-1]).strip()

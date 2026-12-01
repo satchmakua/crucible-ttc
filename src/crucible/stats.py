@@ -10,7 +10,16 @@ import math
 
 
 def wilson_interval(successes: int, n: int, z: float = 1.96) -> tuple[float, float]:
-    """Wilson score interval for a binomial proportion (default 95%)."""
+    """Wilson score interval for a binomial proportion (default 95%).
+
+    Args:
+        successes: The successes counted.
+        n: The trials.
+        z: The normal quantile for the confidence level.
+
+    Returns:
+        The interval's low and high ends.
+    """
     if n == 0:
         return (0.0, 0.0)
     phat = successes / n

@@ -21,10 +21,27 @@ _PLANNED: dict[str, str] = {}
 
 
 def available_methods() -> list[str]:
+    """The search methods `--method` accepts now.
+
+    Returns:
+        Their names, sorted.
+    """
     return sorted(_STRATEGIES)
 
 
 def get_strategy(method: str) -> SearchStrategy:
+    """Build the search strategy for a method name.
+
+    Args:
+        method: The method's name.
+
+    Returns:
+        A new strategy.
+
+    Raises:
+        NotImplementedError: If the method is planned for a later milestone.
+        ValueError: If no method has that name.
+    """
     if method in _STRATEGIES:
         return _STRATEGIES[method]()
     if method in _PLANNED:

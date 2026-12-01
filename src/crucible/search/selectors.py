@@ -28,6 +28,19 @@ def select_majority(
     *,
     aggregate: str = "mean",
 ) -> tuple[Trace, Compute]:
+    """Pick the first trace whose answer is the most common one (self-consistency).
+
+    Args:
+        problem: The problem; not used.
+        traces: The candidate traces, at least one.
+        outcome: Not used.
+        process: Not used.
+        aggregate: Not used.
+
+    Returns:
+        The chosen trace (the first one if no answer was extracted) and the selection's
+        compute, which is none.
+    """
     answers = [extract_final_answer(t.text) for t in traces]
     counts = Counter(a for a in answers if a is not None)
     if not counts:
@@ -47,6 +60,18 @@ def select_oracle(
     *,
     aggregate: str = "mean",
 ) -> tuple[Trace, Compute]:
+    """Pick the first trace the outcome verifier passes: the upper bound on selection.
+
+    Args:
+        problem: The problem, with its gold answer or tests.
+        traces: The candidate traces, at least one.
+        outcome: The outcome verifier.
+        process: Not used.
+        aggregate: Not used.
+
+    Returns:
+        The chosen trace (the first one if none passes) and the verifier calls spent.
+    """
     checks = 0
     for trace in traces:
         checks += 1
@@ -63,6 +88,21 @@ def select_prm(
     *,
     aggregate: str = "mean",
 ) -> tuple[Trace, Compute]:
+    """Pick the trace with the highest aggregate PRM score.
+
+    Args:
+        problem: The problem being solved.
+        traces: The candidate traces, at least one.
+        outcome: Not used: the PRM alone decides.
+        process: The PRM.
+        aggregate: How per-step scores reduce to one: mean, min, last or prod.
+
+    Returns:
+        The chosen trace and the PRM calls and tokens spent scoring every trace.
+
+    Raises:
+        ValueError: If no PRM is configured.
+    """
     if process is None:
         raise ValueError("selection 'prm' needs a process verifier — pass --prm.")
     best_idx, best_score = 0, float("-inf")

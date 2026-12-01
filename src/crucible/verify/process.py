@@ -28,7 +28,18 @@ if TYPE_CHECKING:
 
 
 def aggregate_scores(scores: list[float], how: str = "mean") -> float:
-    """Reduce per-step PRM scores to a single trace-level score."""
+    """Reduce per-step PRM scores to a single trace-level score.
+
+    Args:
+        scores: The per-step scores.
+        how: The reduction: mean, min, last or prod.
+
+    Returns:
+        The trace's score.
+
+    Raises:
+        ValueError: If the reduction is unknown.
+    """
     if not scores:
         return 0.0
     if how == "mean":
@@ -48,6 +59,13 @@ class MockProcessVerifier:
     `accuracy` is the simulated PRM's skill: 1.0 cleanly separates correct from wrong
     (≈ oracle), 0.5 is essentially random. Scores are deterministic given the seed and
     the trace text, so selection is reproducible.
+
+    Args:
+        accuracy: The PRM's skill.
+        seed: Seeds the scores' noise.
+
+    Attributes:
+        name: The PRM's name, "mock-prm".
     """
 
     name = "mock-prm"
@@ -57,6 +75,17 @@ class MockProcessVerifier:
         self.seed = seed
 
     def score_steps(self, problem: Problem, prefix: list[Step]) -> list[float]:
+        """Score the prefix by whether its answer so far is correct, with seeded noise.
+
+        Every step gets the same score: the whole prefix's.
+
+        Args:
+            problem: The problem, with its gold answer.
+            prefix: The steps to score.
+
+        Returns:
+            One score per step (one for an empty prefix).
+        """
         text = "\n\n".join(s.text for s in prefix)
         pred = extract_final_answer(text)
         correct = (
@@ -70,16 +99,24 @@ class MockProcessVerifier:
 
 
 class PRMVerifier:
-    """A real open PRM via `transformers` — the Skywork-o1-Open-PRM (Qwen2-reward) family.
+    r"""A real open PRM via `transformers` — the Skywork-o1-Open-PRM (Qwen2-reward) family.
 
     Convention (validated 2026-07-12 against Skywork-o1-Open-PRM-Qwen-2.5-1.5B on an
-    RTX 5070 Ti): the input is ``bos + problem + "\\n"`` followed by each reasoning step,
+    RTX 5070 Ti): the input is ``bos + problem + "\n"`` followed by each reasoning step,
     every step terminated by a newline whose token position is a *reward position*. The
     model's per-token value head (``v_head``) gives a scalar; ``sigmoid`` maps it to a
     "good so far" probability, read off at each step's newline → one reward per step.
 
     Needs the `prm` extra (torch + transformers **<5** — the model's custom code targets
     the 4.x cache API). Runs on the GPU; not exercised in CI (the mock PRM is).
+
+    Args:
+        model_id: The PRM's Hugging Face id.
+        device: Where to run it, such as "cuda"; None for the GPU if there is one, else
+            the CPU.
+
+    Attributes:
+        name: The PRM's name, "prm".
     """
 
     name = "prm"
@@ -117,6 +154,17 @@ class PRMVerifier:
                     break
 
     def score_steps(self, problem: Problem, prefix: list[Step]) -> list[float]:  # pragma: no cover
+        """Score each step with the PRM, read at the newline that ends it.
+
+        Loads the model on first use, which needs the `prm` extra.
+
+        Args:
+            problem: The problem being solved.
+            prefix: The steps to score.
+
+        Returns:
+            One "good so far" probability per step.
+        """
         self._ensure_loaded()
         import torch
 

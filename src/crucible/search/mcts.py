@@ -51,7 +51,11 @@ def _terminal(steps: list[Step]) -> bool:
 
 
 class MCTSStrategy:
-    """UCT/PUCT search over reasoning steps, valued by the PRM."""
+    """UCT/PUCT search over reasoning steps, valued by the PRM.
+
+    Attributes:
+        name: The method's name, "mcts".
+    """
 
     name = "mcts"
 
@@ -63,6 +67,23 @@ class MCTSStrategy:
         process: ProcessVerifier | None,
         config: RunConfig,
     ) -> Trace:
+        """Run PUCT simulations until the token budget or the simulation cap runs out.
+
+        Args:
+            problem: The problem to solve.
+            policy: The policy to sample steps from.
+            outcome: Not used: the PRM alone values the nodes.
+            process: The PRM that values each node.
+            config: The run's settings: token budget, exploration constant, expansions and
+                caps.
+
+        Returns:
+            The highest-valued complete trace, or the most visited leaf's if none
+            completed; its compute counts the whole search.
+
+        Raises:
+            ValueError: If no PRM is configured.
+        """
         if process is None:
             raise ValueError("mcts needs a process verifier — pass --prm.")
         c_puct = config.mcts_c_puct

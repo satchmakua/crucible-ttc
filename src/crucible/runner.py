@@ -38,7 +38,13 @@ from crucible.verify import (
 
 @dataclass
 class RunSummary:
-    """Everything a report needs from a single run."""
+    """Everything a report needs from a single run.
+
+    Attributes:
+        config: The run's settings.
+        results: One result per problem.
+        run_dir: Where the run's record was written, once it is.
+    """
 
     config: RunConfig
     results: list[Result] = field(default_factory=list)
@@ -46,22 +52,27 @@ class RunSummary:
 
     @property
     def total(self) -> int:
+        """How many problems the run covered."""
         return len(self.results)
 
     @property
     def correct(self) -> int:
+        """How many problems the chosen trace solved."""
         return sum(1 for r in self.results if r.correct)
 
     @property
     def accuracy(self) -> float:
+        """The share of problems solved; 0.0 for an empty run."""
         return self.correct / self.total if self.total else 0.0
 
     @property
     def accuracy_ci(self) -> tuple[float, float]:
+        """The accuracy's 95% Wilson interval, low and high."""
         return wilson_interval(self.correct, self.total)
 
     @property
     def total_compute(self) -> Compute:
+        """Everything the run spent, summed over its problems."""
         out = Compute()
         for r in self.results:
             out = out + r.compute
@@ -103,7 +114,14 @@ def _build_backend(config: RunConfig) -> PolicyModel:
 
 
 def build_policy(config: RunConfig) -> PolicyModel:
-    """Construct the inference adapter, optionally wrapped to record a cassette (H3)."""
+    """Construct the inference adapter, optionally wrapped to record a cassette (H3).
+
+    Args:
+        config: The run's settings.
+
+    Returns:
+        The policy.
+    """
     policy = _build_backend(config)
     if config.record:
         return RecordingPolicy(policy, config.record)
@@ -111,7 +129,18 @@ def build_policy(config: RunConfig) -> PolicyModel:
 
 
 def build_outcome_verifier(config: RunConfig) -> OutcomeVerifier:
-    """Math equivalence for math datasets; sandboxed execution for code datasets."""
+    """Math equivalence for math datasets; sandboxed execution for code datasets.
+
+    Args:
+        config: The run's settings.
+
+    Returns:
+        The outcome verifier.
+
+    Raises:
+        RuntimeError: If the dataset is a code dataset and code execution was not
+            allowed.
+    """
     if config.dataset in CODE_DATASETS:
         if not config.allow_code_execution:
             raise RuntimeError(
@@ -128,6 +157,12 @@ def build_process_verifier(config: RunConfig) -> ProcessVerifier | None:
 
     With `record_prm` set, the verifier is wrapped so every score_steps call lands in
     a cassette (the PRM half of the H3 record/replay pattern).
+
+    Args:
+        config: The run's settings.
+
+    Returns:
+        The PRM, or None if none was requested.
     """
     process: ProcessVerifier | None
     if not config.prm:
@@ -144,7 +179,14 @@ def build_process_verifier(config: RunConfig) -> ProcessVerifier | None:
 
 
 def run(config: RunConfig) -> RunSummary:
-    """Execute `config` and return a summary (no IO — the caller writes the record)."""
+    """Execute `config` and return a summary (no IO — the caller writes the record).
+
+    Args:
+        config: The run's settings.
+
+    Returns:
+        The run's results.
+    """
     problems = load_dataset(config.dataset, limit=config.limit)
     policy = build_policy(config)
     outcome = build_outcome_verifier(config)
@@ -193,6 +235,16 @@ def run_comparison(config: RunConfig) -> dict[str, RunSummary]:
     configured) prm all see the *same* samples, so their accuracy differences are real,
     not an artifact of independent sampling. Each selector's results carry the shared
     generation compute plus that selector's own selection cost.
+
+    Args:
+        config: The run's settings.
+
+    Returns:
+        Each selector's run, by selector.
+
+    Raises:
+        ValueError: If the config asks to record a cassette, which a comparison never
+            saves.
     """
     if config.record or config.record_prm:
         # This path never calls .save(), so a cassette would be paid for and dropped.

@@ -14,7 +14,15 @@ from crucible.verify.code_sandbox import run_in_sandbox
 
 
 class CodeOutcomeVerifier:
-    """`OutcomeVerifier` for code: extract the solution, run it against the tests."""
+    """`OutcomeVerifier` for code: extract the solution, run it against the tests.
+
+    Args:
+        allow_execution: Whether model-written code may run at all; off by default.
+        timeout: Seconds a sandboxed test run may take.
+
+    Attributes:
+        name: The verifier's name, "code".
+    """
 
     name = "code"
 
@@ -23,6 +31,18 @@ class CodeOutcomeVerifier:
         self.timeout = timeout
 
     def verify(self, problem: Problem, trace: Trace) -> Verdict:
+        """Run the trace's code against the problem's tests in the sandbox.
+
+        Args:
+            problem: The problem, with its tests.
+            trace: The trace whose code is run.
+
+        Returns:
+            The verdict: passed only if every test ran clean.
+
+        Raises:
+            RuntimeError: If code execution was not allowed.
+        """
         if not self.allow_execution:
             raise RuntimeError(
                 "code execution is disabled; enable it explicitly (--allow-code-exec) "

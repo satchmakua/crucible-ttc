@@ -142,7 +142,7 @@ python -m crucible run --dataset code-sample --policy mock --allow-code-exec   #
 | `crucible run … --record <path>` | Record a live run to a cassette that replays offline in CI (H3) |
 | `crucible version` | Print the version |
 | `make demo` · `make check` | The offline real-results demo · lint + typecheck + test |
-| `ruff check .` · `mypy src` · `pytest` | Lint · typecheck · tests |
+| `ruff check .` · `pydoclint src` · `mypy src` · `pytest` | Lint · docstrings · typecheck · tests |
 
 ---
 
@@ -187,7 +187,9 @@ milestone: `".[datasets]"` (M1), `".[prm]"` (M3), `".[vllm]"`.
 
 Python 3.11+ · **Typer** CLI over **YAML** config · ports-and-adapters core ·
 **math-verify** + SymPy (math equivalence) · **httpx** (Ollama backend) ·
-pandas + matplotlib (reporting) · pytest · ruff · mypy(strict). Inference backends are
+pandas + matplotlib (reporting) · pytest · ruff · pydoclint · mypy(strict). Every public
+function and class has a Google-style docstring that pydoclint checks against its
+signature, and the package ships `py.typed`. Inference backends are
 swappable adapters behind one port: `mock`/`synthetic`/`stepwise` (offline, drive the
 tests) and **`ollama`** (the real backend used for every captured result); a vLLM/hosted
 adapter slots in the same way. PRM scoring (**transformers** + torch) and the HuggingFace

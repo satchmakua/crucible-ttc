@@ -26,6 +26,12 @@ def _distractor(gold: str | None) -> str:
     A literal "0" collides with a zero-equivalent gold ("0.0", "-0", "0/5") under the
     symbolic verifier, which would score the "wrong" trace as correct. Pick the first
     candidate the verifier does *not* equate with gold instead.
+
+    Args:
+        gold: The gold answer, if any.
+
+    Returns:
+        The wrong answer.
     """
     if gold is None:
         return "0"
@@ -47,7 +53,17 @@ _WRONG = (
 
 
 class SyntheticPolicy:
-    """Emits correct/incorrect traces at a configured rate (seeded, reproducible)."""
+    """Emits correct/incorrect traces at a configured rate (seeded, reproducible).
+
+    Args:
+        accuracy: The chance a sampled trace is correct.
+        seed: The run seed.
+        max_step_tokens: The most tokens one step may hold.
+        depth: Steps in a stepwise chain; at least 1.
+
+    Attributes:
+        name: The backend's name, "synthetic".
+    """
 
     name = "synthetic"
 
@@ -72,6 +88,17 @@ class SyntheticPolicy:
     def sample_full(
         self, problem: Problem, *, n: int, temperature: float, max_tokens: int
     ) -> list[Trace]:
+        """Sample `n` traces, each correct with probability `accuracy`, seeded per problem.
+
+        Args:
+            problem: The problem to solve.
+            n: How many traces to sample.
+            temperature: Ignored: correctness is drawn at `accuracy`.
+            max_tokens: Ignored: the traces are templates.
+
+        Returns:
+            The traces.
+        """
         gold = problem.answer
         distractor = _distractor(gold)
         rng = random.Random(f"{self.seed}:{problem.id}")
@@ -105,6 +132,16 @@ class SyntheticPolicy:
         the gold answer iff the whole chain is good. Markers make the steps scorable
         by `StepRewardPRM` (`--prm step`), so beam/MCTS can run on this backend too.
         Sampling is stateless: seeded by (run seed, problem, prefix, sample index).
+
+        Args:
+            problem: The problem being solved.
+            prefix: The steps taken so far.
+            n: How many candidate steps to sample.
+            temperature: Ignored: goodness is drawn at the step accuracy.
+            max_tokens: Ignored: the steps are templates.
+
+        Returns:
+            The candidate steps.
         """
         idx = len(prefix)
         final = idx + 1 >= self._depth

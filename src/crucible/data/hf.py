@@ -32,12 +32,28 @@ def _load_split(path: str, name: str | None, split: str, limit: int | None) -> l
 
 
 def extract_gsm8k_gold(answer_field: str) -> str:
-    """GSM8K answers end with ``#### <final>``; return the bare final value."""
+    """GSM8K answers end with ``#### <final>``; return the bare final value.
+
+    Args:
+        answer_field: The dataset's whole answer text.
+
+    Returns:
+        The final value.
+    """
     tail = answer_field.split("####")[-1] if "####" in answer_field else answer_field
     return tail.strip().replace(",", "").replace("$", "").strip()
 
 
 def gsm8k_to_problem(row: dict[str, Any], idx: int) -> Problem:
+    """Turn one GSM8K row into a problem.
+
+    Args:
+        row: The dataset row.
+        idx: The row's index, for the problem's id.
+
+    Returns:
+        The problem, with its gold answer.
+    """
     return Problem(
         id=f"gsm8k-{idx}",
         prompt=str(row["question"]).strip(),
@@ -47,6 +63,15 @@ def gsm8k_to_problem(row: dict[str, Any], idx: int) -> Problem:
 
 
 def math500_to_problem(row: dict[str, Any], idx: int) -> Problem:
+    """Turn one MATH-500 row into a problem, its difficulty the row's level.
+
+    Args:
+        row: The dataset row.
+        idx: The row's index, for the problem's id.
+
+    Returns:
+        The problem, with its gold answer.
+    """
     level = row.get("level", "?")
     return Problem(
         id=f"math500-{idx}",
@@ -57,11 +82,27 @@ def math500_to_problem(row: dict[str, Any], idx: int) -> Problem:
 
 
 def load_gsm8k(limit: int | None = None) -> list[Problem]:
+    """Load GSM8K's test split from the Hugging Face hub (needs the `datasets` extra).
+
+    Args:
+        limit: The most problems to load; None for all of them.
+
+    Returns:
+        The problems, in the split's order.
+    """
     rows = _load_split("openai/gsm8k", "main", "test", limit)
     return [gsm8k_to_problem(row, i) for i, row in enumerate(rows)]
 
 
 def load_math500(limit: int | None = None) -> list[Problem]:
+    """Load MATH-500 from the Hugging Face hub (needs the `datasets` extra).
+
+    Args:
+        limit: The most problems to load; None for all of them.
+
+    Returns:
+        The problems, in the split's order.
+    """
     rows = _load_split("HuggingFaceH4/MATH-500", None, "test", limit)
     return [math500_to_problem(row, i) for i, row in enumerate(rows)]
 
@@ -72,6 +113,14 @@ MATH500_HARD_LEVELS = ("level-4", "level-5")
 
 
 def load_math500_hard(limit: int | None = None) -> list[Problem]:
+    """Load MATH-500's hardest levels only (`MATH500_HARD_LEVELS`: 4 and 5).
+
+    Args:
+        limit: The most problems to keep; None for all of them.
+
+    Returns:
+        The hard problems, in the split's order.
+    """
     hard = [p for p in load_math500(None) if p.difficulty in MATH500_HARD_LEVELS]
     return hard[:limit] if limit is not None else hard
 
@@ -79,6 +128,15 @@ def load_math500_hard(limit: int | None = None) -> list[Problem]:
 def humaneval_to_problem(row: dict[str, Any], idx: int) -> Problem:
     # The HumanEval `test` defines check(candidate); we append the call so the test tuple
     # is self-contained (candidate code + this block must exit cleanly to pass).
+    """Turn one HumanEval row into a code problem whose test calls `check` on the entry point.
+
+    Args:
+        row: The dataset row.
+        idx: The row's index, for the id when the row has no task id.
+
+    Returns:
+        The problem, with its test.
+    """
     test = str(row["test"])
     entry = str(row["entry_point"])
     return Problem(
@@ -90,6 +148,15 @@ def humaneval_to_problem(row: dict[str, Any], idx: int) -> Problem:
 
 
 def mbpp_to_problem(row: dict[str, Any], idx: int) -> Problem:
+    """Turn one MBPP row into a code problem.
+
+    Args:
+        row: The dataset row.
+        idx: The row's index, for the id when the row has no task id.
+
+    Returns:
+        The problem, with its tests.
+    """
     tests = tuple(str(t) for t in row.get("test_list", []))
     return Problem(
         id=f"mbpp-{row.get('task_id', idx)}",
@@ -100,10 +167,26 @@ def mbpp_to_problem(row: dict[str, Any], idx: int) -> Problem:
 
 
 def load_humaneval(limit: int | None = None) -> list[Problem]:
+    """Load HumanEval's test split from the Hugging Face hub (needs the `datasets` extra).
+
+    Args:
+        limit: The most problems to load; None for all of them.
+
+    Returns:
+        The problems, in the split's order.
+    """
     rows = _load_split("openai_humaneval", None, "test", limit)
     return [humaneval_to_problem(row, i) for i, row in enumerate(rows)]
 
 
 def load_mbpp(limit: int | None = None) -> list[Problem]:
+    """Load MBPP's test split from the Hugging Face hub (needs the `datasets` extra).
+
+    Args:
+        limit: The most problems to load; None for all of them.
+
+    Returns:
+        The problems, in the split's order.
+    """
     rows = _load_split("mbpp", None, "test", limit)
     return [mbpp_to_problem(row, i) for i, row in enumerate(rows)]

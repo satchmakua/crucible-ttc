@@ -13,7 +13,11 @@ from crucible.domain.types import Compute, Problem, Trace
 
 
 class Pass1Strategy:
-    """Draw one sample and return it unchanged."""
+    """Draw one sample and return it unchanged.
+
+    Attributes:
+        name: The method's name, "pass1".
+    """
 
     name = "pass1"
 
@@ -25,6 +29,18 @@ class Pass1Strategy:
         process: ProcessVerifier | None,
         config: RunConfig,
     ) -> Trace:
+        """Sample one complete trace.
+
+        Args:
+            problem: The problem to solve.
+            policy: The policy to sample from.
+            outcome: Not used.
+            process: Not used.
+            config: The run's sampling settings.
+
+        Returns:
+            The trace, or an empty one if the policy returned none.
+        """
         traces = policy.sample_full(
             problem,
             n=1,
