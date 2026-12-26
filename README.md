@@ -19,8 +19,9 @@ in on purpose. Design rationale: [DESIGN.md](DESIGN.md).
 
 **The headline: real model, real PRM, real data.** 3-seed MATH-500, frozen
 `qwen2.5:1.5b-instruct` (Ollama) + a real **Skywork 1.5B PRM** (GPU): search lifts **pass@1
-from 38.3% to 70% (oracle) at N=8**, and on *identical samples* the learned PRM beats
-self-consistency majority at every N (N=4: **53.3% vs 45.0%**). The caveats, all measured:
+from 38.3% to 70% (oracle) at N=8**, and on *identical samples* the learned PRM scores higher
+than self-consistency majority at N=2, 4 and 8 (N=4: **53.3% vs 45.0%**). At N=8 the lead is
+66 vs 63 right out of 120, which is suggestive, not decisive. The other caveats, all measured:
 
 - the PRM's ~2× compute makes it **≈ a wash with majority at matched tokens**;
 - a **7B baseline (67.5% pass@1 @ 524 tok) is more compute-efficient than 1.5B + search**, so
